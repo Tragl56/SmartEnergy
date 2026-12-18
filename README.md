@@ -1,68 +1,48 @@
-# Projeto de Monitoramento de Temperatura e Movimento com Sensor DHT22 e PIR 
-## Projeto SmartEnergy
+# SmartEnergy — monitoramento com Arduino e painel meteorológico
 
-## API: https://api.openweathermap.org/data/2.5/weather?q=sao+paulo&appid=ae10626011dbb050cfebc1ffa52f7829&units=metric&lang=pt_br
-## Youtube:https://youtu.be/hy1i13rSzSU
+Protótipo em equipe que explora leituras de temperatura, umidade e movimento com Arduino, DHT22 e PIR. Um LED representa o acionamento de um equipamento; o projeto não controla um ar-condicionado real.
 
+O repositório contém **duas demonstrações independentes**:
 
-|Rm|Nome|Turma
-|--|--|--|
-RM99503|Arthur Koga|TDSA
-RM552254|Gabriel Benjamim|TDSA
-RM550684|Henry Ribeiro|TDSR
-RM99538|Murilo José|TDSR
-RM99476|Luiz Felipe dos Santos|TDSA
+- **Arduino/Wokwi:** lê os sensores simulados, calcula médias das até dez últimas leituras válidas e envia mensagens ao monitor serial. O PIR inicia uma janela ativa de 250 segundos; uma média de temperatura igual ou superior a 24 °C acende o LED.
+- **Node-RED:** consulta o tempo atual da cidade configurada na API OpenWeather e apresenta temperatura e umidade externas em indicadores. O fluxo atual **não recebe dados do Arduino** e seus controles visuais não comandam o LED ou um equipamento físico.
 
+## Circuito e funcionamento
 
+| Componente | Ligação |
+|---|---|
+| DHT22 | dados no pino 2; alimentação e terra conforme `Wokwi/diagram.json` |
+| PIR | saída no pino 3; alimentação e terra |
+| LED | ânodo no pino 4 e cátodo ao GND por resistor de 1 kΩ |
 
-## Descrição
-Este projeto monitora temperatura, umidade e movimento utilizando os sensores **DHT22** e **PIR**, além de um LED que simula o acionamento de um ar-condicionado. O sistema é controlado por um microcontrolador, como o Arduino, e realiza ações com base nas condições detectadas.
+Quando há movimento com o sistema inativo, uma nova janela começa e as leituras anteriores são descartadas. O DHT22 é lido a cada dois segundos durante a janela; a média inicial usa apenas amostras válidas já obtidas. Na expiração da janela ou em falha de leitura, o LED é desligado. Uma detecção presente após o fim da janela pode iniciar outra janela. O tempo não é reiniciado por movimento enquanto a janela está ativa.
 
-## Funcionalidades
-- **Detecção de Movimento**: 
-  - Ativa o sistema de monitoramento ao detectar movimento com o sensor PIR.
-- **Monitoramento de Temperatura e Umidade**:
-  - Mede a temperatura e umidade ambiente utilizando o sensor DHT22.
-  - Calcula a média móvel dos últimos valores medidos.
-- **Controle de Temperatura**:
-  - Aciona um LED para simular o funcionamento de um ar-condicionado caso a temperatura média ultrapasse 24°C.
-  - Desliga o LED quando a temperatura retorna a níveis normais.
+## Executar a simulação Arduino
 
-## Componentes Necessários
-### Hardware
-- Sensor DHT22 (temperatura e umidade).
-- Sensor PIR (detecção de movimento).
-- LED (simulação do ar-condicionado).
-- Placa Arduino ou similar.
-- Resistores e jumpers.
+Abra [`Wokwi/sketch.ino`](Wokwi/sketch.ino), [`Wokwi/diagram.json`](Wokwi/diagram.json) e [`Wokwi/libraries.txt`](Wokwi/libraries.txt) em um projeto Arduino Uno no Wokwi, ou consulte o endereço original em [`Wokwi/wokwi-project.txt`](Wokwi/wokwi-project.txt). Ajuste os sensores simulados e observe o monitor serial em 9600 baud.
 
-### Software
-- Arduino IDE para desenvolvimento do código.
-- Node-RED para criar um dashboard visual.
+Para compilar com PlatformIO:
 
-## Configurações
-- Limite de temperatura: configurável pela constante `highTempThreshold` no código (padrão: 24°C).
-- Tempo de ativação: ajustável pela constante `activeTime` (padrão: 250 segundos).
+```sh
+pio run
+```
 
-## Como Funciona
-1. O sistema permanece inativo até que o sensor PIR detecte movimento.
-2. Após a ativação, o sensor DHT22 realiza leituras periódicas de temperatura e umidade.
-3. Os valores medidos são utilizados para calcular a média móvel.
-4. Se a temperatura média ultrapassar 24°C:
-   - O LED é aceso para simbolizar o acionamento do ar-condicionado.
-   - Um alerta é exibido no monitor serial.
-5. O sistema retorna ao estado inativo após o tempo definido (`activeTime`) ou na ausência de movimento.
+A configuração em [`platformio.ini`](platformio.ini) instala a biblioteca DHT necessária. A compilação verifica o firmware; ela não substitui o teste do circuito em um simulador ou dispositivo físico.
 
-## Extensões Futuras
-- Integração com redes Wi-Fi ou Bluetooth para monitoramento remoto.
-- Conexão com plataformas IoT para armazenamento e visualização dos dados.
-- Controle de dispositivos reais como ventiladores ou ar-condicionados.
+## Executar o painel Node-RED
 
-## Exemplo de Uso
-### Conexão de Hardware
-- Conecte o sensor PIR ao pino digital 3.
-- Conecte o sensor DHT22 ao pino digital 2.
-- Conecte o LED ao pino digital 4 (com um resistor apropriado).
+1. Instale Node-RED e o pacote `node-red-dashboard` compatível com o fluxo (dashboard clássico).
+2. Configure as variáveis de ambiente **no processo que inicia o Node-RED**: `OPENWEATHER_API_KEY` com uma chave própria e, opcionalmente, `OPENWEATHER_CITY` (padrão `Sao Paulo`). Não publique chaves em arquivos, capturas ou logs.
+3. Importe [`Node-red.json`](Node-red.json), faça deploy e acione o nó de entrada manual. O fluxo valida a resposta antes de atualizar os indicadores.
 
-### Dashboard
-- Use Node-RED para criar um dashboard visual exibindo os valores de temperatura e umidade.
+O fluxo envia o nome da cidade e a chave à OpenWeather. O painel usa dados externos, não os sensores DHT22/PIR. A chave que já constava de versões antigas do repositório deve ser revogada e substituída pelo titular; apagá-la dos arquivos atuais não a remove do histórico Git.
+
+## Limitações e próximos passos
+
+- Este é um protótipo educacional. O LED é uma simulação e não há integração com rede elétrica nem controle real de climatização.
+- Implementar e testar a integração serial ou outra ponte entre Arduino e Node-RED é um trabalho futuro.
+- Calibração do sensor, recuperação de falhas, filtragem de ruído e consumo energético ainda exigem validação em hardware real.
+
+## Equipe
+
+Arthur Koga · Gabriel Benjamim · Henry Ribeiro · Murilo José · Luiz Felipe dos Santos

@@ -17,7 +17,7 @@
         "width": 0,
         "height": 0,
         "gtype": "gage",
-        "title": "Temperatura",
+        "title": "Temperatura externa",
         "label": "C",
         "format": "{{value}}",
         "min": "0",
@@ -45,13 +45,13 @@
         "width": "0",
         "height": "0",
         "passthru": false,
-        "label": "Ligar",
+        "label": "Simular ligar",
         "tooltip": "",
         "color": "",
         "bgcolor": "",
         "className": "",
         "icon": "",
-        "payload": "Ligado",
+        "payload": "Simulação: nenhum dispositivo foi acionado",
         "payloadType": "str",
         "topic": "",
         "topicType": "str",
@@ -115,13 +115,13 @@
         "width": "0",
         "height": "0",
         "passthru": false,
-        "label": "Desligar",
+        "label": "Simular desligar",
         "tooltip": "",
         "color": "",
         "bgcolor": "",
         "className": "",
         "icon": "",
-        "payload": "Desligado",
+        "payload": "Simulação: nenhum dispositivo foi desligado",
         "payloadType": "str",
         "topic": "",
         "topicType": "str",
@@ -143,7 +143,7 @@
         "width": 0,
         "height": 0,
         "gtype": "wave",
-        "title": "Umidade do Ar",
+        "title": "Umidade externa",
         "label": "%",
         "format": "{{value}}",
         "min": 0,
@@ -166,7 +166,7 @@
         "type": "ui_dropdown",
         "z": "2efa71cec3bda072",
         "name": "",
-        "label": "",
+        "label": "Sem integração",
         "tooltip": "",
         "place": "Itens salvos",
         "group": "7f6d516f234d95e1",
@@ -212,7 +212,7 @@
         "type": "ui_date_picker",
         "z": "2efa71cec3bda072",
         "name": "",
-        "label": "Datas",
+        "label": "Data (sem integração)",
         "group": "7f6d516f234d95e1",
         "order": 1,
         "width": 0,
@@ -339,11 +339,11 @@
         "id": "51b6569494970ebe",
         "type": "http request",
         "z": "2efa71cec3bda072",
-        "name": "",
+        "name": "Consultar OpenWeather",
         "method": "GET",
-        "ret": "txt",
+        "ret": "obj",
         "paytoqs": "ignore",
-        "url": "https://api.openweathermap.org/data/2.5/weather?q=sao+paulo&appid=ae10626011dbb050cfebc1ffa52f7829&units=metric&lang=pt_br",
+        "url": "",
         "tls": "",
         "persist": false,
         "proxy": "",
@@ -355,28 +355,7 @@
         "y": 500,
         "wires": [
             [
-                "11a0775748443994"
-            ]
-        ]
-    },
-    {
-        "id": "11a0775748443994",
-        "type": "json",
-        "z": "2efa71cec3bda072",
-        "name": "",
-        "property": "payload",
-        "action": "",
-        "pretty": false,
-        "x": 520,
-        "y": 500,
-        "wires": [
-            [
-                "8e73b977f3f4b4bf",
-                "575ff98fd1dc9cc7",
-                "fa99fee747f862a0",
-                "f0337e6cc410bdea",
-                "6ae2a73bb3b641e7",
-                "1e1e2616eb3e62df"
+                "check-weather-response"
             ]
         ]
     },
@@ -401,7 +380,7 @@
         "y": 500,
         "wires": [
             [
-                "51b6569494970ebe"
+                "configure-weather-request"
             ]
         ]
     },
@@ -474,5 +453,46 @@
         "order": 2,
         "disabled": false,
         "hidden": false
+    },
+    {
+        "id": "configure-weather-request",
+        "type": "function",
+        "z": "2efa71cec3bda072",
+        "name": "Configurar cidade e chave",
+        "func": "const key = env.get('OPENWEATHER_API_KEY');\nif (!key) { node.error('Configure OPENWEATHER_API_KEY antes de consultar o clima.', msg); return null; }\nconst city = env.get('OPENWEATHER_CITY') || 'Sao Paulo';\nmsg.url = 'https://api.openweathermap.org/data/2.5/weather?q=' + encodeURIComponent(city) + '&appid=' + encodeURIComponent(key) + '&units=metric&lang=pt_br';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 210,
+        "y": 420,
+        "wires": [
+            [
+                "51b6569494970ebe"
+            ]
+        ]
+    },
+    {
+        "id": "check-weather-response",
+        "type": "function",
+        "z": "2efa71cec3bda072",
+        "name": "Validar resposta",
+        "func": "if (msg.statusCode !== 200 || !msg.payload || !msg.payload.main || typeof msg.payload.main.temp !== 'number' || typeof msg.payload.main.humidity !== 'number') {\n    node.error('Consulta meteorológica falhou ou resposta inválida (HTTP ' + msg.statusCode + ').');\n    return null;\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 550,
+        "y": 420,
+        "wires": [
+            [
+                "8e73b977f3f4b4bf",
+                "575ff98fd1dc9cc7"
+            ]
+        ]
     }
 ]

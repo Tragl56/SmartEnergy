@@ -11,6 +11,7 @@ const int numReadings = 10;
 float tempReadings[numReadings] = {0}; // Leituras de temperatura
 float humReadings[numReadings] = {0};  // Leituras de umidade
 int readIndex = 0;
+int readingCount = 0;
 float tempTotal = 0;
 float humTotal = 0;
 float tempAverage = 0;
@@ -38,12 +39,22 @@ void loop() {
   if (digitalRead(PIR_PIN) == HIGH && !isActive) {
     isActive = true;
     startTime = currentTime;
+    // Descarte amostras de ativações anteriores e inicie uma nova janela.
+    readIndex = 0;
+    readingCount = 0;
+    tempTotal = 0;
+    humTotal = 0;
+    for (int i = 0; i < numReadings; i++) {
+      tempReadings[i] = 0;
+      humReadings[i] = 0;
+    }
     Serial.println("Movimento detectado - Sensor DHT ativado!");
   }
 
   // Verifica se o tempo ativo expirou
   if (isActive && (currentTime - startTime >= activeTime)) {
     isActive = false;
+    digitalWrite(LED_PIN, LOW);
     Serial.println("Tempo expirado - Sensor DHT desativado.");
   }
 
@@ -66,9 +77,12 @@ void loop() {
       humTotal = humTotal + humReadings[readIndex];
 
       readIndex = (readIndex + 1) % numReadings;
+      if (readingCount < numReadings) {
+        readingCount++;
+      }
 
-      tempAverage = tempTotal / numReadings;
-      humAverage = humTotal / numReadings;
+      tempAverage = tempTotal / readingCount;
+      humAverage = humTotal / readingCount;
 
       // Envia os dados para o monitor serial
       Serial.print("Temperatura média: ");
@@ -88,6 +102,8 @@ void loop() {
         digitalWrite(LED_PIN, LOW); // Desliga o LED
       }
     } else {
+      // Não mantenha o indicador ligado quando a leitura falhar.
+      digitalWrite(LED_PIN, LOW);
       Serial.println("Erro ao ler o sensor DHT22.");
     }
   }
