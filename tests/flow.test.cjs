@@ -40,3 +40,29 @@ test('simulated LED resistor terminates at ground', () => {
   const diagram = JSON.parse(fs.readFileSync(path.join(root, 'Wokwi', 'diagram.json'), 'utf8'));
   assert.ok(diagram.connections.some(([a, b]) => a === 'r2:1' && b === 'bb1:bn.12'));
 });
+
+test('Arduino telemetry updates the internal gauges and status', () => {
+  const payload = JSON.stringify({ active: true, motion: false, led: true, temperature: 24.1, humidity: 58 });
+  const { result, errors } = run('arduino-validate', { payload });
+  assert.equal(errors.length, 0);
+  assert.equal(result[0].payload, 24.1);
+  assert.equal(result[1].payload, 58);
+  assert.match(result[2].payload, /LED: ligado/);
+  assert.deepEqual(byId['arduino-serial'].wires, [['arduino-validate']]);
+});
+
+test('missing sensor readings keep gauges unchanged and flag stale values', () => {
+  const payload = JSON.stringify({ active: false, motion: false, led: false, temperature: null, humidity: null });
+  const { result } = run('arduino-validate', { payload });
+  assert.equal(result[0], null);
+  assert.equal(result[1], null);
+  assert.match(result[2].payload, /valores anteriores/);
+});
+
+test('malformed and incomplete telemetry is rejected', () => {
+  for (const payload of ['not json', '{}', JSON.stringify({ active: true, motion: true, led: false, temperature: 22, humidity: 150 })]) {
+    const { result, errors } = run('arduino-validate', { payload });
+    assert.equal(result, null);
+    assert.equal(errors.length, 1);
+  }
+});

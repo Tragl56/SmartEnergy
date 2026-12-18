@@ -494,5 +494,148 @@
                 "575ff98fd1dc9cc7"
             ]
         ]
+    },
+    {
+        "id": "arduino-port",
+        "type": "serial-port",
+        "serialport": "",
+        "serialbaud": "9600",
+        "databits": "8",
+        "parity": "none",
+        "stopbits": "1",
+        "waitfor": "",
+        "dtr": "none",
+        "rts": "none",
+        "cts": "none",
+        "dsr": "none",
+        "newline": "\\n",
+        "bin": "false",
+        "out": "char",
+        "addchar": "",
+        "responsetimeout": "10000"
+    },
+    {
+        "id": "arduino-serial",
+        "type": "serial in",
+        "z": "2efa71cec3bda072",
+        "name": "Arduino (configure a porta)",
+        "serial": "arduino-port",
+        "x": 170,
+        "y": 680,
+        "wires": [
+            [
+                "arduino-validate"
+            ]
+        ]
+    },
+    {
+        "id": "arduino-validate",
+        "type": "function",
+        "z": "2efa71cec3bda072",
+        "name": "Validar telemetria Arduino",
+        "func": "let data;\ntry { data = JSON.parse(String(msg.payload).trim()); } catch (_) { node.error('Linha serial não é JSON válido.'); return null; }\nif (!data || typeof data.active !== 'boolean' || typeof data.motion !== 'boolean' || typeof data.led !== 'boolean' || !((data.temperature === null && data.humidity === null) || (data.active && typeof data.temperature === 'number' && Number.isFinite(data.temperature) && typeof data.humidity === 'number' && Number.isFinite(data.humidity) && data.humidity >= 0 && data.humidity <= 100))) { node.error('Dados seriais inválidos.'); return null; }\nconst status = 'Janela: ' + (data.active ? 'ativa' : 'inativa') + ' | Movimento: ' + (data.motion ? 'sim' : 'não') + ' | LED: ' + (data.led ? 'ligado' : 'desligado') + (data.temperature === null ? ' | Sem leitura válida: indicadores podem mostrar valores anteriores' : '');\nreturn [data.temperature === null ? null : {payload: data.temperature}, data.humidity === null ? null : {payload: data.humidity}, {payload: status}];",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 680,
+        "wires": [
+            [
+                "arduino-temperature"
+            ],
+            [
+                "arduino-humidity"
+            ],
+            [
+                "arduino-status"
+            ]
+        ]
+    },
+    {
+        "id": "arduino-group",
+        "type": "ui_group",
+        "name": "Sensores Arduino",
+        "tab": "80d2618372e32ed2",
+        "order": 2,
+        "disp": true,
+        "width": "6",
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "arduino-temperature",
+        "type": "ui_gauge",
+        "z": "2efa71cec3bda072",
+        "name": "",
+        "group": "arduino-group",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "gtype": "gage",
+        "title": "Temperatura interna média",
+        "label": "°C",
+        "format": "{{value}}",
+        "min": "0",
+        "max": "50",
+        "colors": [
+            "#00b500",
+            "#e6e600",
+            "#ca3838"
+        ],
+        "seg1": "",
+        "seg2": "",
+        "diff": false,
+        "className": "",
+        "x": 760,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "arduino-humidity",
+        "type": "ui_gauge",
+        "z": "2efa71cec3bda072",
+        "name": "",
+        "group": "arduino-group",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "gtype": "wave",
+        "title": "Umidade interna média",
+        "label": "%",
+        "format": "{{value}}",
+        "min": "0",
+        "max": "100",
+        "colors": [
+            "#00b500",
+            "#e6e600",
+            "#ca3838"
+        ],
+        "seg1": "",
+        "seg2": "",
+        "diff": false,
+        "className": "",
+        "x": 750,
+        "y": 680,
+        "wires": []
+    },
+    {
+        "id": "arduino-status",
+        "type": "ui_text",
+        "z": "2efa71cec3bda072",
+        "group": "arduino-group",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "name": "Estado do Arduino",
+        "label": "Estado",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "x": 740,
+        "y": 740,
+        "wires": []
     }
 ]

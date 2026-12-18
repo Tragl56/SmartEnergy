@@ -2,10 +2,10 @@
 
 Protótipo em equipe que explora leituras de temperatura, umidade e movimento com Arduino, DHT22 e PIR. Um LED representa o acionamento de um equipamento; o projeto não controla um ar-condicionado real.
 
-O repositório contém **duas demonstrações independentes**:
+O repositório contém um protótipo com duas fontes de dados:
 
-- **Arduino/Wokwi:** lê os sensores simulados, calcula médias das até dez últimas leituras válidas e envia mensagens ao monitor serial. O PIR inicia uma janela ativa de 250 segundos; uma média de temperatura igual ou superior a 24 °C acende o LED.
-- **Node-RED:** consulta o tempo atual da cidade configurada na API OpenWeather e apresenta temperatura e umidade externas em indicadores. O fluxo atual **não recebe dados do Arduino** e seus controles visuais não comandam o LED ou um equipamento físico.
+- **Arduino/Wokwi:** lê os sensores, calcula médias das até dez últimas leituras válidas e envia telemetria JSON pela serial. O PIR inicia uma janela ativa de 250 segundos; a média de temperatura liga o LED a partir de 24 °C e o desliga a 23 °C ou menos.
+- **Node-RED:** recebe a telemetria do Arduino por uma porta serial configurada e exibe leituras internas e estado do protótipo. Também pode consultar a OpenWeather para exibir dados externos separadamente. Os botões visuais são simulações e não controlam o LED.
 
 ## Circuito e funcionamento
 
@@ -15,7 +15,7 @@ O repositório contém **duas demonstrações independentes**:
 | PIR | saída no pino 3; alimentação e terra |
 | LED | ânodo no pino 4 e cátodo ao GND por resistor de 1 kΩ |
 
-Quando há movimento com o sistema inativo, uma nova janela começa e as leituras anteriores são descartadas. O DHT22 é lido a cada dois segundos durante a janela; a média inicial usa apenas amostras válidas já obtidas. Na expiração da janela ou em falha de leitura, o LED é desligado. Uma detecção presente após o fim da janela pode iniciar outra janela. O tempo não é reiniciado por movimento enquanto a janela está ativa.
+Quando há movimento com o sistema inativo, uma nova janela começa e as leituras anteriores são descartadas. O DHT22 é lido a cada dois segundos durante a janela; a média inicial usa apenas amostras válidas já obtidas. A faixa entre 23 °C e 24 °C mantém o estado anterior do LED, evitando alternâncias frequentes. Na expiração da janela ou em falha de leitura, o LED é desligado. Uma detecção presente após o fim da janela pode iniciar outra janela. O tempo não é reiniciado por movimento enquanto a janela está ativa.
 
 ## Executar a simulação Arduino
 
@@ -31,16 +31,20 @@ A configuração em [`platformio.ini`](platformio.ini) instala a biblioteca DHT 
 
 ## Executar o painel Node-RED
 
-1. Instale Node-RED e o pacote `node-red-dashboard` compatível com o fluxo (dashboard clássico).
-2. Configure as variáveis de ambiente **no processo que inicia o Node-RED**: `OPENWEATHER_API_KEY` com uma chave própria e, opcionalmente, `OPENWEATHER_CITY` (padrão `Sao Paulo`). Não publique chaves em arquivos, capturas ou logs.
-3. Importe [`Node-red.json`](Node-red.json), faça deploy e acione o nó de entrada manual. O fluxo valida a resposta antes de atualizar os indicadores.
+1. Instale Node-RED e, no diretório de usuário do Node-RED, instale `node-red-dashboard` (dashboard clássico) e `node-red-node-serialport`. Reinicie o Node-RED.
+2. Importe [`Node-red.json`](Node-red.json). Abra o nó **Arduino (configure a porta)** e selecione a porta serial do Arduino conectado (por exemplo, `COM3` no Windows), a 9600 baud, 8 bits, sem paridade, 1 stop bit, com mensagens separadas por quebra de linha. Faça deploy e abra `/ui` no endereço do Node-RED. Feche outros programas que estejam usando a mesma porta, como o monitor serial.
+3. Para a consulta opcional à OpenWeather, configure no processo que inicia o Node-RED `OPENWEATHER_API_KEY` com uma chave própria e, opcionalmente, `OPENWEATHER_CITY` (padrão `Sao Paulo`). Não publique chaves em arquivos, capturas ou logs. Acione o nó de entrada manual para consultar o clima.
 
-O fluxo envia o nome da cidade e a chave à OpenWeather. O painel usa dados externos, não os sensores DHT22/PIR. A chave que já constava de versões antigas do repositório deve ser revogada e substituída pelo titular; apagá-la dos arquivos atuais não a remove do histórico Git.
+O fluxo envia o nome da cidade e a chave à OpenWeather. A chave que já constava de versões antigas do repositório deve ser revogada e substituída pelo titular; apagá-la dos arquivos atuais não a remove do histórico Git.
+
+O Arduino envia uma linha como `{"active":true,"motion":true,"led":false,"temperature":22.5,"humidity":55.0}`. Valores `null` indicam ausência de leitura válida; nesse caso os indicadores numéricos conservam o último valor e o estado mostra um aviso. As mensagens são enviadas a cada dois segundos e nas mudanças de janela. Se a porta desconectar, os valores podem continuar visíveis: confira o estado do nó serial antes de interpretar o painel. O monitor serial do Wokwi mostra essas mensagens, mas não cria automaticamente uma porta serial local para o Node-RED; uma ponte serial compatível deve ser configurada separadamente, ou pode-se usar um Arduino físico.
+
+Para testar a validação do fluxo sem sensores, execute `node --test tests/flow.test.cjs`. A integração entre o nó serial, a validação e os indicadores também foi testada no Node-RED com uma porta serial simulada; isso não substitui a verificação com o Arduino conectado.
 
 ## Limitações e próximos passos
 
 - Este é um protótipo educacional. O LED é uma simulação e não há integração com rede elétrica nem controle real de climatização.
-- Implementar e testar a integração serial ou outra ponte entre Arduino e Node-RED é um trabalho futuro.
+- Validar a integração serial de ponta a ponta com hardware ou uma ponte compatível com o simulador; ela ainda não foi verificada em dispositivo físico.
 - Calibração do sensor, recuperação de falhas, filtragem de ruído e consumo energético ainda exigem validação em hardware real.
 
 ## Equipe

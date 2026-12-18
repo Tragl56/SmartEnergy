@@ -1,110 +1,67 @@
 #include <DHT.h>
 
-#define DHTPIN 2           // Pino onde o DHT22 está conectado
-#define DHTTYPE DHT22      // Tipo do sensor
-#define PIR_PIN 3          // Pino onde o sensor PIR está conectado
-#define LED_PIN 4         // Pino do LED que simboliza o ar-condicionado
-
-DHT dht(DHTPIN, DHTTYPE);
-
+const int PIR_PIN = 3, LED_PIN = 4;
+DHT dht(2, DHT22);
+const unsigned long activeTime = 250000, readInterval = 2000;
+const float turnOnTemp = 24.0, turnOffTemp = 23.0;
 const int numReadings = 10;
-float tempReadings[numReadings] = {0}; // Leituras de temperatura
-float humReadings[numReadings] = {0};  // Leituras de umidade
-int readIndex = 0;
-int readingCount = 0;
-float tempTotal = 0;
-float humTotal = 0;
-float tempAverage = 0;
-float humAverage = 0;
+float temperatures[numReadings] = {}, humidities[numReadings] = {};
+float tempTotal = 0, humTotal = 0, tempAverage = 0, humAverage = 0;
+int readIndex = 0, readingCount = 0;
+bool active = false, ledOn = false, validReading = false;
+unsigned long startTime = 0, lastReadTime = 0;
 
-const float highTempThreshold = 24.0;    // Define o valor de alta temperatura como 24°C
-const unsigned long activeTime = 250000; // Tempo de funcionamento em milissegundos (250 segundos)
-
-bool isActive = false;
-unsigned long startTime = 0;
-unsigned long lastReadTime = 0;          // Para controlar leituras com `millis()`
+// Uma linha JSON completa por mensagem; valores nulos indicam leitura indisponível.
+void publishState(bool motion) {
+  Serial.print(F("{\"active\":")); Serial.print(active ? F("true") : F("false"));
+  Serial.print(F(",\"motion\":")); Serial.print(motion ? F("true") : F("false"));
+  Serial.print(F(",\"led\":")); Serial.print(ledOn ? F("true") : F("false"));
+  Serial.print(F(",\"temperature\":"));
+  if (validReading) Serial.print(tempAverage, 2); else Serial.print(F("null"));
+  Serial.print(F(",\"humidity\":"));
+  if (validReading) Serial.print(humAverage, 2); else Serial.print(F("null"));
+  Serial.println(F("}"));
+}
 
 void setup() {
-  Serial.begin(9600); // Inicia a comunicação serial
+  Serial.begin(9600);
   dht.begin();
   pinMode(PIR_PIN, INPUT);
-  pinMode(LED_PIN, OUTPUT); // Configura o LED como saída
-  digitalWrite(LED_PIN, LOW); // Garante que o LED começa desligado
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, LOW);
 }
 
 void loop() {
-  unsigned long currentTime = millis();
-
-  // Verifica se o PIR detecta movimento
-  if (digitalRead(PIR_PIN) == HIGH && !isActive) {
-    isActive = true;
-    startTime = currentTime;
-    // Descarte amostras de ativações anteriores e inicie uma nova janela.
-    readIndex = 0;
-    readingCount = 0;
-    tempTotal = 0;
-    humTotal = 0;
-    for (int i = 0; i < numReadings; i++) {
-      tempReadings[i] = 0;
-      humReadings[i] = 0;
-    }
-    Serial.println("Movimento detectado - Sensor DHT ativado!");
+  unsigned long now = millis();
+  bool motion = digitalRead(PIR_PIN) == HIGH;
+  if (motion && !active) {
+    active = true; startTime = now; validReading = false;
+    readIndex = 0; readingCount = 0; tempTotal = 0; humTotal = 0;
+    for (int i = 0; i < numReadings; i++) { temperatures[i] = 0; humidities[i] = 0; }
+    publishState(motion);
   }
-
-  // Verifica se o tempo ativo expirou
-  if (isActive && (currentTime - startTime >= activeTime)) {
-    isActive = false;
+  if (active && now - startTime >= activeTime) {
+    active = false; ledOn = false; validReading = false;
     digitalWrite(LED_PIN, LOW);
-    Serial.println("Tempo expirado - Sensor DHT desativado.");
+    publishState(motion);
   }
-
-  // Executa leituras do DHT22 apenas se estiver ativo
-  if (isActive && (currentTime - lastReadTime >= 2000)) {
-    lastReadTime = currentTime;
-
-    float temperature = dht.readTemperature();
-    float humidity = dht.readHumidity();
-
-    if (!isnan(temperature) && !isnan(humidity)) {
-      // Atualiza as médias de temperatura e umidade
-      tempTotal = tempTotal - tempReadings[readIndex];
-      humTotal = humTotal - humReadings[readIndex];
-
-      tempReadings[readIndex] = temperature;
-      humReadings[readIndex] = humidity;
-
-      tempTotal = tempTotal + tempReadings[readIndex];
-      humTotal = humTotal + humReadings[readIndex];
-
-      readIndex = (readIndex + 1) % numReadings;
-      if (readingCount < numReadings) {
-        readingCount++;
-      }
-
-      tempAverage = tempTotal / readingCount;
-      humAverage = humTotal / readingCount;
-
-      // Envia os dados para o monitor serial
-      Serial.print("Temperatura média: ");
-      Serial.print(tempAverage);
-      Serial.println(" °C");
-
-      Serial.print("Umidade média: ");
-      Serial.print(humAverage);
-      Serial.println(" %");
-
-      // Controle do LED para alta temperatura
-      if (tempAverage >= highTempThreshold) {
-        Serial.println("ALERTA: Temperatura alta detectada! LIGANDO AR-CONDICIONADO...");
-        digitalWrite(LED_PIN, HIGH); // Liga o LED
-      } else {
-        Serial.println("Temperatura normal. DESLIGANDO AR-CONDICIONADO...");
-        digitalWrite(LED_PIN, LOW); // Desliga o LED
-      }
-    } else {
-      // Não mantenha o indicador ligado quando a leitura falhar.
-      digitalWrite(LED_PIN, LOW);
-      Serial.println("Erro ao ler o sensor DHT22.");
+  if (now - lastReadTime >= readInterval) {
+    lastReadTime = now;
+    if (active) {
+      float temperature = dht.readTemperature(), humidity = dht.readHumidity();
+      validReading = !isnan(temperature) && !isnan(humidity);
+      if (validReading) {
+        tempTotal += temperature - temperatures[readIndex];
+        humTotal += humidity - humidities[readIndex];
+        temperatures[readIndex] = temperature; humidities[readIndex] = humidity;
+        readIndex = (readIndex + 1) % numReadings;
+        if (readingCount < numReadings) readingCount++;
+        tempAverage = tempTotal / readingCount; humAverage = humTotal / readingCount;
+        if (!ledOn && tempAverage >= turnOnTemp) ledOn = true;
+        else if (ledOn && tempAverage <= turnOffTemp) ledOn = false;
+      } else ledOn = false;
+      digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
     }
+    publishState(motion);
   }
 }
